@@ -1,0 +1,49 @@
+name: PC Virtual AnyDesk
+
+on:
+  workflow_dispatch:
+    inputs:
+      senha:
+        description: "Senha de acesso do AnyDesk"
+        required: true
+        type: string
+      horas:
+        description: "Quantas horas ficar ligado (máx. 6)"
+        required: true
+        default: "2"
+        type: choice
+        options: ["1", "2", "3", "4", "5", "6"]
+
+jobs:
+  pc-virtual:
+    runs-on: windows-2022   # Windows Server 2022
+    timeout-minutes: 360
+
+    steps:
+      - name: Baixar e instalar o AnyDesk
+        shell: powershell
+        run: |
+          Invoke-WebRequest -Uri "https://download.anydesk.com/AnyDesk.exe" -OutFile "$env:TEMP\AnyDesk.exe"
+          & "$env:TEMP\AnyDesk.exe" --install "C:\Program Files (x86)\AnyDesk" --start-with-win --silent
+          Start-Sleep -Seconds 15
+
+      - name: Definir senha e mostrar o ID
+        shell: powershell
+        env:
+          SENHA: ${{ inputs.senha }}
+        run: |
+          Write-Host "::add-mask::$env:SENHA"
+          $exe = "C:\Program Files (x86)\AnyDesk\AnyDesk.exe"
+          $env:SENHA | & $exe --set-password
+          $id = & $exe --get-id | Out-String
+          Write-Host "ID DO ANYDESK: $($id.Trim())"
+
+      - name: Manter o PC ligado pelo tempo escolhido
+        shell: powershell
+        env:
+          HORAS: ${{ inputs.horas }}
+        run: |
+          $fim = (Get-Date).AddHours([double]$env:HORAS)
+          Write-Host "PC ativo até $fim (horário do servidor)."
+          while ((Get-Date) -lt $fim) { Start-Sleep -Seconds 60 }
+          Write-Host "Tempo encerrado. Desligando."
